@@ -14,8 +14,8 @@ android {
         applicationId = "com.custom.dialer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "6.0-hyperos4-port"
+        versionCode = 8
+        versionName = "8.0-hyperos4-exact"
     }
 
     buildTypes {

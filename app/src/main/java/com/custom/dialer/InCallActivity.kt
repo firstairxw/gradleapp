@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -636,12 +639,14 @@ fun LiquidSlideToAnswer(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Call,
-                contentDescription = "Slide to Answer",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
+            Canvas(modifier = Modifier.size(44.dp)) {
+                val handsetPath = PathParser().parsePathString(
+                    "M42.278,58.227C42.277,58.228 42.277,58.228 42.276,58.228C42.225,58.177 42.174,58.125 42.123,58.074C42.071,58.023 42.02,57.972 41.968,57.92C41.968,57.92 41.969,57.919 41.969,57.919C36.812,52.694 33.636,47.943 32.043,44.357L32.078,44.297C30.082,39.623 28.922,35.275 32.134,32.768C33.805,31.554 36.156,30.026 36.28,30.15L36.885,30.086C37.324,29.986 37.782,30.137 38.075,30.478C38.191,30.557 38.285,30.663 38.349,30.788L38.438,30.907L44.044,41.02L39.628,46.122C41.045,49.06 43.557,51.919 45.897,54.299C48.278,56.64 51.137,59.151 54.074,60.568L59.176,56.153L69.29,61.758L69.409,61.848C69.533,61.911 69.64,62.006 69.718,62.121C70.06,62.414 70.21,62.872 70.11,63.311L70.046,63.917C70.17,64.04 68.642,66.391 67.429,68.062C64.921,71.274 60.573,70.115 55.899,68.118L55.839,68.153C52.254,66.561 47.503,63.384 42.278,58.227L42.278,58.227Z"
+                ).toPath()
+                scale(size.width / 100f, size.height / 100f, pivot = Offset.Zero) {
+                    drawPath(handsetPath, color = Color.White)
+                }
+            }
         }
     }
 }

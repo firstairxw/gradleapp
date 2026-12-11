@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
@@ -42,7 +43,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallMissed
+import androidx.compose.material.icons.automirrored.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -115,7 +119,7 @@ fun MainDialerApp(
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Recents, 1 = Contacts
-    var showKeypad by remember { mutableStateOf(true) }  // HyperOS 4 floating keypad overlay
+    var showKeypad by remember { mutableStateOf(true) }
     var dialedNumber by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
     var isDefaultDialer by remember { mutableStateOf(checkIsDefaultDialer(context)) }
@@ -166,8 +170,6 @@ fun MainDialerApp(
         }
     }
 
-    // Backdrop captures the matte-black background + scrolling Recents/Contacts lists
-    // so the floating keypad card, sliding 2-tab pill, and circular keypad button refract real content underneath!
     val contentBackdrop = rememberLayerBackdrop {
         drawRect(MatteBlack)
         drawContent()
@@ -178,7 +180,7 @@ fun MainDialerApp(
             .fillMaxSize()
             .background(MatteBlack)
     ) {
-        // LAYER 1: Matte Black Screen + Centered Header + Search Pill + Full-Bleed Scrollable List
+        // LAYER 1: HyperOS 4 Matte Black Header, Search Bar, and Scrollable List
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,76 +188,92 @@ fun MainDialerApp(
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
-            // Centered HyperOS 4 Top Bar
-            Box(
+            // Top Title Bar
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = if (selectedTab == 0) "Recents" else "Contacts",
                     color = TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.align(Alignment.Center)
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            if (!isDefaultDialer) {
-                                requestDefaultDialerRole(context, roleLauncher)
-                            } else {
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isDefaultDialer && !bannerDismissed) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(HyperGreen.copy(alpha = 0.18f))
+                                .border(0.8.dp, HyperGreen.copy(alpha = 0.5f), CircleShape)
+                                .clickable { requestDefaultDialerRole(context, roleLauncher) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Set Default", color = HyperGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(SearchFieldBg)
+                            .clickable {
                                 callLogs = DataRepository.loadCallLogs(context)
                                 contacts = DataRepository.loadContacts(context)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Menu",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(21.dp)
-                    )
+                                if (!isDefaultDialer) bannerDismissed = false
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            // HyperOS 4 Dark Rounded Search Bar
+            // Glass Search Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(CircleShape)
-                    .background(SearchFieldBg)
-                    .padding(horizontal = 16.dp),
+                    .realLiquidGlass(
+                        backdrop = contentBackdrop,
+                        shape = CircleShape,
+                        blurRadius = 12.dp,
+                        refractionHeight = 12.dp,
+                        refractionAmount = 20.dp,
+                        surfaceTint = Color(0xCC1C1C20),
+                        disableShadow = true
+                    )
+                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(19.dp)
-                )
+                Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
                 Spacer(modifier = Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
-                        Text("Search contacts", color = TextSecondary, fontSize = 15.sp)
+                        Text("Search contacts & numbers", color = TextSecondary, fontSize = 14.5.sp)
                     }
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+                        textStyle = TextStyle(color = TextPrimary, fontSize = 14.5.sp),
                         cursorBrush = SolidColor(HyperGreen),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (searchQuery.isNotEmpty()) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        Icons.Default.Close,
                         contentDescription = "Clear",
                         tint = TextSecondary,
                         modifier = Modifier
@@ -265,75 +283,33 @@ fun MainDialerApp(
                 }
             }
 
-            // Compact inline Default-Dialer chip if not set
-            if (!isDefaultDialer && !bannerDismissed) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(SurfaceDark)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Set as Default Phone App",
-                        color = TextPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(HyperGreen)
-                                .clickable { requestDefaultDialerRole(context, roleLauncher) }
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text("Enable", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        }
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Dismiss",
-                            tint = TextSecondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable { bannerDismissed = true }
-                        )
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Full-bleed Recents or Contacts list (scrolls right under the floating keypad & bottom pill!)
             val activeFilter = if (dialedNumber.isNotEmpty() && showKeypad) dialedNumber else searchQuery
             if (selectedTab == 0) {
                 HyperRecentsList(
+                    backdrop = contentBackdrop,
                     logs = callLogs,
                     filter = activeFilter,
-                    extraBottomPadding = if (showKeypad) 420.dp else 110.dp,
+                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
                     onCall = { CallManager.placeCall(context, it) },
-                    onEdit = {
-                        dialedNumber = it
-                        showKeypad = true
+                    onMessage = { num ->
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$num"))
+                        runCatching { context.startActivity(intent) }
                     }
                 )
             } else {
                 HyperContactsList(
+                    backdrop = contentBackdrop,
                     contacts = contacts,
                     filter = activeFilter,
-                    extraBottomPadding = if (showKeypad) 420.dp else 110.dp,
+                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
                     onCall = { CallManager.placeCall(context, it) }
                 )
             }
         }
 
-        // LAYER 2: Floating HyperOS 4 Dialpad Card (Overlays bottom half of screen cleanly)
+        // LAYER 2: Floating HyperOS 4 Glass Dialpad Card
         AnimatedVisibility(
             visible = showKeypad,
             enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
@@ -365,14 +341,12 @@ fun MainDialerApp(
             )
         }
 
-        // LAYER 3: HyperOS 4 / iOS 27 Bottom Dock:
-        // Left/Center = Slidable 2-tab Liquid Glass Pill (Recents | Contacts)
-        // Right = Separate Circular Liquid Glass Keypad Toggle Button
+        // LAYER 3: Slidable 2-Tab Liquid Glass Pill + Circular Keypad Button
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -387,7 +361,6 @@ fun MainDialerApp(
                 modifier = Modifier.weight(1f)
             )
 
-            // Separate Circular Liquid Glass Keypad Toggle Button
             val haptic = LocalHapticFeedback.current
             Box(
                 modifier = Modifier
@@ -395,13 +368,15 @@ fun MainDialerApp(
                     .realLiquidGlassCircle(
                         backdrop = contentBackdrop,
                         blurRadius = 16.dp,
-                        refractionHeight = 16.dp,
-                        refractionAmount = 32.dp,
-                        surfaceTint = if (showKeypad) Color(0xCC2C2C2E) else Color(0xB318181A)
+                        refractionHeight = 18.dp,
+                        refractionAmount = 34.dp,
+                        surfaceTint = if (showKeypad) Color(0xCC2C2C32) else Color(0xB818181C)
                     )
                     .border(
-                        width = 0.8.dp,
-                        color = Color.White.copy(alpha = if (showKeypad) 0.38f else 0.18f),
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.08f))
+                        ),
                         shape = CircleShape
                     )
                     .clickable {
@@ -411,20 +386,16 @@ fun MainDialerApp(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Dialpad,
+                    imageVector = if (showKeypad) Icons.Default.KeyboardArrowDown else Icons.Default.Dialpad,
                     contentDescription = "Toggle Keypad",
                     tint = Color.White,
-                    modifier = Modifier.size(25.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
     }
 }
 
-/**
- * Interactive iOS 26/27 & HyperOS 4 Slidable Liquid Glass 2-Tab Pill ("Recents" | "Contacts").
- * Supports BOTH tapping and horizontal dragging/sliding the glass lens thumb between tabs!
- */
 @Composable
 fun SlidableLiquidTabPill(
     backdrop: Backdrop,
@@ -442,12 +413,11 @@ fun SlidableLiquidTabPill(
     var pillWidthPx by remember { mutableFloatStateOf(0f) }
     val tabWidthPx = ((pillWidthPx - paddingPx * 2f) / 2f).coerceAtLeast(1f)
 
-    // Smoothly tracks both finger drag and tap-to-switch
     val thumbOffsetX = remember { Animatable(0f) }
     var isDragging by remember { mutableStateOf(false) }
 
     val thumbScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.05f else 1f,
+        targetValue = if (isDragging) 1.06f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
         label = "thumbScale"
     )
@@ -469,20 +439,20 @@ fun SlidableLiquidTabPill(
                 backdrop = backdrop,
                 shape = CircleShape,
                 blurRadius = 16.dp,
-                refractionHeight = 16.dp,
-                refractionAmount = 32.dp,
-                surfaceTint = Color(0xB3161618)
+                refractionHeight = 18.dp,
+                refractionAmount = 34.dp,
+                surfaceTint = Color(0xB816161A)
             )
             .border(
-                width = 0.8.dp,
-                color = Color.White.copy(alpha = 0.18f),
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                ),
                 shape = CircleShape
             )
             .pointerInput(tabWidthPx) {
                 detectHorizontalDragGestures(
-                    onDragStart = {
-                        isDragging = true
-                    },
+                    onDragStart = { isDragging = true },
                     onDragEnd = {
                         isDragging = false
                         val targetTab = if (thumbOffsetX.value >= tabWidthPx * 0.5f) 1 else 0
@@ -516,7 +486,6 @@ fun SlidableLiquidTabPill(
             }
             .padding(paddingDp)
     ) {
-        // Draggable Frosted Liquid Glass Lens Thumb
         if (pillWidthPx > 0f) {
             val thumbWidthDp = with(density) { tabWidthPx.toDp() }
             Box(
@@ -529,18 +498,18 @@ fun SlidableLiquidTabPill(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (isDragging) 0.28f else 0.20f),
-                                Color.White.copy(alpha = if (isDragging) 0.16f else 0.11f)
+                                Color.White.copy(alpha = if (isDragging) 0.34f else 0.24f),
+                                Color.White.copy(alpha = if (isDragging) 0.18f else 0.12f)
                             )
                         )
                     )
                     .border(
-                        width = 0.9.dp,
+                        width = 1.dp,
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.White.copy(alpha = 0.28f)
+                                Color.White.copy(alpha = 0.65f),
+                                Color.White.copy(alpha = 0.10f),
+                                Color.White.copy(alpha = 0.35f)
                             )
                         ),
                         shape = CircleShape
@@ -548,14 +517,13 @@ fun SlidableLiquidTabPill(
             )
         }
 
-        // Tab Labels (Recents | Contacts)
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val tabs = listOf(
-                Triple(0, "Recents", Icons.Default.Call),
-                Triple(1, "Contacts", Icons.Default.AccountCircle)
+                Triple(0, "Recents", Icons.Default.Schedule),
+                Triple(1, "Contacts", Icons.Default.People)
             )
             tabs.forEach { (idx, label, icon) ->
                 val active = if (isDragging) {
@@ -605,10 +573,6 @@ fun SlidableLiquidTabPill(
     }
 }
 
-/**
- * HyperOS 4 Floating Dark Glass Dialpad Card:
- * Clean borderless numbers, subtle ABC sub-labels, and vibrant green call button at bottom center.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HyperFloatingKeypadCard(
@@ -633,24 +597,25 @@ fun HyperFloatingKeypadCard(
                 backdrop = backdrop,
                 shape = RoundedCornerShape(32.dp),
                 blurRadius = 18.dp,
-                refractionHeight = 14.dp,
-                refractionAmount = 26.dp,
-                surfaceTint = Color(0xE018181A)
+                refractionHeight = 16.dp,
+                refractionAmount = 30.dp,
+                surfaceTint = Color(0xDC18181C)
             )
             .border(
-                width = 0.8.dp,
-                color = Color.White.copy(alpha = 0.12f),
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f))
+                ),
                 shape = RoundedCornerShape(32.dp)
             )
             .padding(top = 14.dp, bottom = 18.dp, start = 18.dp, end = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Dialed number readout (only expands when digits are entered)
         if (number.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp, start = 8.dp, end = 8.dp),
+                    .padding(bottom = 10.dp, start = 6.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -658,14 +623,15 @@ fun HyperFloatingKeypadCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
+                        .background(HyperBlue.copy(alpha = 0.18f))
                         .clickable { onAddContact(number) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.PersonAdd,
                         contentDescription = "Add Contact",
-                        tint = HyperBlue,
-                        modifier = Modifier.size(20.dp)
+                        tint = HyperBlueLight,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
@@ -685,7 +651,6 @@ fun HyperFloatingKeypadCard(
             }
         }
 
-        // Borderless HyperOS 4 Dialpad Grid
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -718,7 +683,6 @@ fun HyperFloatingKeypadCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Bottom Row inside Dialpad Card: Spacer | Green Call Button | Backspace
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -732,9 +696,14 @@ fun HyperFloatingKeypadCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(62.dp)
+                        .size(64.dp)
                         .clip(CircleShape)
-                        .background(HyperGreen)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0xFF39E553), HyperGreen)
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onCall(number)
@@ -806,7 +775,7 @@ fun HyperDialKey(
             .height(58.dp)
             .scale(scale)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (pressed) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (pressed) Color.White.copy(alpha = 0.14f) else Color.Transparent)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -838,11 +807,12 @@ fun HyperDialKey(
 
 @Composable
 fun HyperRecentsList(
+    backdrop: Backdrop,
     logs: List<CallLogEntry>,
     filter: String,
     extraBottomPadding: androidx.compose.ui.unit.Dp,
     onCall: (String) -> Unit,
-    onEdit: (String) -> Unit
+    onMessage: (String) -> Unit
 ) {
     val filtered = remember(logs, filter) {
         if (filter.isBlank()) logs
@@ -868,17 +838,30 @@ fun HyperRecentsList(
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(top = 4.dp, bottom = extraBottomPadding)
         ) {
             items(filtered, key = { it.id }) { log ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SurfaceDark)
+                        .border(0.6.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                         .clickable { onCall(log.number) }
-                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val dirIcon = when (log.type) {
+                        CallLog.Calls.MISSED_TYPE -> Icons.AutoMirrored.Filled.CallMissed
+                        CallLog.Calls.OUTGOING_TYPE -> Icons.AutoMirrored.Filled.CallMade
+                        else -> Icons.AutoMirrored.Filled.CallReceived
+                    }
+                    val dirTint = when (log.type) {
+                        CallLog.Calls.MISSED_TYPE -> HyperRed
+                        CallLog.Calls.OUTGOING_TYPE -> HyperGreen
+                        else -> HyperBlueLight
+                    }
                     Box(
                         modifier = Modifier
                             .size(42.dp)
@@ -886,47 +869,55 @@ fun HyperRecentsList(
                             .background(AvatarBg),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = Color(0xFFB0B0B5),
-                            modifier = Modifier.size(24.dp)
+                        Text(
+                            text = (log.name?.takeIf { it.isNotBlank() } ?: log.number).firstOrNull()?.uppercase() ?: "#",
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = log.name?.takeIf { it.isNotBlank() } ?: log.number,
                             color = if (log.type == CallLog.Calls.MISSED_TYPE) HyperRed else TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val relativeTime = DateUtils.getRelativeTimeSpanString(
-                            log.date,
-                            System.currentTimeMillis(),
-                            DateUtils.MINUTE_IN_MILLIS
-                        )
-                        Text(
-                            text = relativeTime.toString(),
-                            color = TextSecondary,
-                            fontSize = 12.5.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(dirIcon, contentDescription = null, tint = dirTint, modifier = Modifier.size(14.dp))
+                            val relativeTime = DateUtils.getRelativeTimeSpanString(
+                                log.date,
+                                System.currentTimeMillis(),
+                                DateUtils.MINUTE_IN_MILLIS
+                            )
+                            Text(
+                                text = "${log.number} • $relativeTime",
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
-                            .background(SurfaceDark)
-                            .clickable { onEdit(log.number) },
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .clickable { onMessage(log.number) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Details",
+                            imageVector = Icons.AutoMirrored.Filled.Message,
+                            contentDescription = "Message",
                             tint = TextSecondary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -937,6 +928,7 @@ fun HyperRecentsList(
 
 @Composable
 fun HyperContactsList(
+    backdrop: Backdrop,
     contacts: List<ContactEntry>,
     filter: String,
     extraBottomPadding: androidx.compose.ui.unit.Dp,
@@ -966,15 +958,18 @@ fun HyperContactsList(
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(top = 4.dp, bottom = extraBottomPadding)
         ) {
             items(filtered, key = { "${it.id}_${it.number}" }) { contact ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SurfaceDark)
+                        .border(0.6.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                         .clickable { onCall(contact.number) }
-                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -991,13 +986,13 @@ fun HyperContactsList(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = contact.name,
                             color = TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1009,9 +1004,9 @@ fun HyperContactsList(
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
-                            .background(HyperGreen.copy(alpha = 0.16f)),
+                            .background(HyperGreen.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
