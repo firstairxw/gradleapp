@@ -180,15 +180,59 @@ fun MainDialerApp(
             .fillMaxSize()
             .background(MatteBlack)
     ) {
-        // LAYER 1: HyperOS 4 Matte Black Header, Search Bar, and Scrollable List
-        Column(
+        // LAYER 1 (BACKDROP SOURCE): Pure Matte Black + Scrollable Lists ONLY.
+        // Strictly no drawBackdrop() calls inside this subtree so RenderThread never hits a cyclic layer draw!
+        Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MatteBlack)
                 .layerBackdrop(contentBackdrop)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
-            // Top Title Bar
+            val activeFilter = if (dialedNumber.isNotEmpty() && showKeypad) dialedNumber else searchQuery
+            if (selectedTab == 0) {
+                HyperRecentsList(
+                    backdrop = contentBackdrop,
+                    logs = callLogs,
+                    filter = activeFilter,
+                    extraTopPadding = 112.dp,
+                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
+                    onCall = { CallManager.placeCall(context, it) },
+                    onMessage = { num ->
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$num"))
+                        runCatching { context.startActivity(intent) }
+                    }
+                )
+            } else {
+                HyperContactsList(
+                    backdrop = contentBackdrop,
+                    contacts = contacts,
+                    filter = activeFilter,
+                    extraTopPadding = 112.dp,
+                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
+                    onCall = { CallManager.placeCall(context, it) }
+                )
+            }
+        }
+
+        // LAYER 2A (SIBLING TOP BAR + GLASS SEARCH PILL): Safely samples contentBackdrop from outside!
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MatteBlack,
+                            MatteBlack.copy(alpha = 0.88f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,7 +282,7 @@ fun MainDialerApp(
                 }
             }
 
-            // Glass Search Pill
+            // Glass Search Pill (sibling above contentBackdrop -> refracts scrolling rows cleanly!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -246,13 +290,13 @@ fun MainDialerApp(
                     .realLiquidGlass(
                         backdrop = contentBackdrop,
                         shape = CircleShape,
-                        blurRadius = 12.dp,
-                        refractionHeight = 12.dp,
-                        refractionAmount = 20.dp,
+                        blurRadius = 14.dp,
+                        refractionHeight = 14.dp,
+                        refractionAmount = 24.dp,
                         surfaceTint = Color(0xCC1C1C20),
                         disableShadow = true
                     )
-                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -281,31 +325,6 @@ fun MainDialerApp(
                             .clickable { searchQuery = "" }
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val activeFilter = if (dialedNumber.isNotEmpty() && showKeypad) dialedNumber else searchQuery
-            if (selectedTab == 0) {
-                HyperRecentsList(
-                    backdrop = contentBackdrop,
-                    logs = callLogs,
-                    filter = activeFilter,
-                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
-                    onCall = { CallManager.placeCall(context, it) },
-                    onMessage = { num ->
-                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$num"))
-                        runCatching { context.startActivity(intent) }
-                    }
-                )
-            } else {
-                HyperContactsList(
-                    backdrop = contentBackdrop,
-                    contacts = contacts,
-                    filter = activeFilter,
-                    extraBottomPadding = if (showKeypad) 425.dp else 110.dp,
-                    onCall = { CallManager.placeCall(context, it) }
-                )
             }
         }
 
@@ -810,6 +829,7 @@ fun HyperRecentsList(
     backdrop: Backdrop,
     logs: List<CallLogEntry>,
     filter: String,
+    extraTopPadding: androidx.compose.ui.unit.Dp,
     extraBottomPadding: androidx.compose.ui.unit.Dp,
     onCall: (String) -> Unit,
     onMessage: (String) -> Unit
@@ -839,7 +859,7 @@ fun HyperRecentsList(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 4.dp, bottom = extraBottomPadding)
+            contentPadding = PaddingValues(top = extraTopPadding, bottom = extraBottomPadding)
         ) {
             items(filtered, key = { it.id }) { log ->
                 Row(
@@ -931,6 +951,7 @@ fun HyperContactsList(
     backdrop: Backdrop,
     contacts: List<ContactEntry>,
     filter: String,
+    extraTopPadding: androidx.compose.ui.unit.Dp,
     extraBottomPadding: androidx.compose.ui.unit.Dp,
     onCall: (String) -> Unit
 ) {
@@ -959,7 +980,7 @@ fun HyperContactsList(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 4.dp, bottom = extraBottomPadding)
+            contentPadding = PaddingValues(top = extraTopPadding, bottom = extraBottomPadding)
         ) {
             items(filtered, key = { "${it.id}_${it.number}" }) { contact ->
                 Row(
